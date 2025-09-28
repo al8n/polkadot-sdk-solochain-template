@@ -1,35 +1,38 @@
 //! Benchmarking setup for pallet-template
 
 use super::*;
-
-#[allow(unused)]
 use crate::Pallet as Template;
+
 use frame_benchmarking::v2::*;
 use frame_system::RawOrigin;
 
+use sp_core::Get;
+
+use super::utils::*;
+
 #[benchmarks]
-mod benchmarks {
-	use super::*;
+mod benches {
+    use super::*;
 
-	#[benchmark]
-	fn do_something() {
-		let value = 100u32;
-		let caller: T::AccountId = whitelisted_caller();
-		#[extrinsic_call]
-		do_something(RawOrigin::Signed(caller), value);
+    /// Benchmark setting the username for a range of lengths.
+    ///
+    /// `l` varies from 1..=MaxUsernameLen so the generated weights reflect input size.
+    #[benchmark]
+    fn set_username(l: Linear<1, { T::MaxUsernameLen::get() }>) {
+        let caller: T::AccountId = whitelisted_caller();
 
-		assert_eq!(Something::<T>::get(), Some(value));
-	}
+        let username: Vec<u8> = (0..l).map(|i| b'a' + (i % 26) as u8).collect();
 
-	#[benchmark]
-	fn cause_error() {
-		Something::<T>::put(100u32);
-		let caller: T::AccountId = whitelisted_caller();
-		#[extrinsic_call]
-		cause_error(RawOrigin::Signed(caller));
+        let eth = generate();
 
-		assert_eq!(Something::<T>::get(), Some(101u32));
-	}
+        // Produce a valid sig for (eth, username)
+        #[extrinsic_call]
+        Template::set_username(RawOrigin::Signed(caller), eth, username.clone());
 
-	impl_benchmark_test_suite!(Template, crate::mock::new_test_ext(), crate::mock::Test);
+        // Check storage updated
+        assert!(crate::Users::<T>::contains_key(eth));
+    }
+
+    // Generate the `benchmarks::tests` suite so `cargo test` works with `--features runtime-benchmarks`
+    impl_benchmark_test_suite!(Template, crate::mock::new_test_ext(), crate::mock::Test);
 }

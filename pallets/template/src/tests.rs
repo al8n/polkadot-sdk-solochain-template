@@ -1,24 +1,34 @@
-use crate::{mock::*, Error, Event, Something};
-use frame_support::{assert_noop, assert_ok};
+use crate::{mock::*, Event, Users};
+use frame_support::assert_ok;
+
+use super::utils::generate;
 
 #[test]
-fn it_works_for_default_value() {
-	new_test_ext().execute_with(|| {
-		// Go past genesis block so events get deposited
-		System::set_block_number(1);
-		// Dispatch a signed extrinsic.
-		assert_ok!(Template::do_something(RuntimeOrigin::signed(1), 42));
-		// Read pallet storage and assert an expected result.
-		assert_eq!(Something::<Test>::get(), Some(42));
-		// Assert that the correct event was deposited
-		System::assert_last_event(Event::SomethingStored { something: 42, who: 1 }.into());
-	});
-}
+fn set_username_and_store_sig() {
+    new_test_ext().execute_with(|| {
+        System::set_block_number(1);
 
-#[test]
-fn correct_error_for_none_value() {
-	new_test_ext().execute_with(|| {
-		// Ensure the expected error is thrown when no value is present.
-		assert_noop!(Template::cause_error(RuntimeOrigin::signed(1)), Error::<Test>::NoneValue);
-	});
+        let username = b"alice".to_vec();
+        let eth = generate();
+
+        // Call extrinsic.
+        let who: u64 = 1;
+        assert_ok!(Template::set_username(
+            RuntimeOrigin::signed(who),
+            eth,
+            username.clone(),
+        ));
+
+        let stored_name = Users::<Test>::get(eth).expect("stored");
+        assert_eq!(stored_name.as_slice(), b"alice");
+
+        // Event emitted
+        System::assert_last_event(
+            Event::Set {
+                account_id: eth,
+                username: username.try_into().unwrap(),
+            }
+            .into(),
+        );
+    });
 }
